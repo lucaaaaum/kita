@@ -3,10 +3,10 @@ use windows::Win32::Graphics::Gdi::{COLOR_WINDOW, HBRUSH};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA,
-    GetMessageW, GetWindowLongPtrW, HMENU, IDC_ARROW, LoadCursorW, MB_OK, MSG, MessageBoxW,
-    PostQuitMessage, RegisterClassW, SW_SHOW, SetWindowLongPtrW, ShowWindow, TranslateMessage,
-    WINDOW_EX_STYLE, WINDOW_STYLE, WM_COMMAND, WM_DESTROY, WM_NCDESTROY, WNDCLASSW, WS_CHILD,
-    WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+    GetMessageW, GetWindowLongPtrW, HMENU, IDC_ARROW, LoadCursorW, MSG, PostQuitMessage,
+    RegisterClassW, SW_SHOW, SetWindowLongPtrW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE,
+    WINDOW_STYLE, WM_COMMAND, WM_DESTROY, WM_NCDESTROY, WNDCLASSW, WS_CHILD, WS_OVERLAPPEDWINDOW,
+    WS_VISIBLE,
 };
 use windows::core::{HSTRING, Result, w};
 
@@ -62,11 +62,11 @@ impl Window {
                 None,
             )?;
 
-            let state = Box::new(State { current_page: 0 });
-            let pointer: *mut State = Box::into_raw(state);
-            SetWindowLongPtrW(handle, GWLP_USERDATA, pointer as isize);
+            let window = Window { handle };
 
-            Ok(Window { handle })
+            window.initiate_state();
+
+            Ok(window)
         }
     }
 
@@ -82,49 +82,64 @@ impl Window {
         }
         Ok(())
     }
+
+    fn initiate_state(&self) {
+        unsafe {
+            let state = Box::new(WindowState::new(self.handle));
+            let pointer: *mut WindowState = Box::into_raw(state);
+            SetWindowLongPtrW(self.handle, GWLP_USERDATA, pointer as isize);
+        }
+    }
 }
 
-struct State {
-    current_page: i32,
+struct WindowState {
+    hwnd: HWND,
+}
+
+impl WindowState {
+    fn new(hwnd: HWND) -> Self {
+        WindowState { hwnd }
+    }
+
+    fn handle_message(&mut self, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+        match message {
+            WM_DESTROY => {
+                unsafe {
+                    PostQuitMessage(0);
+                }
+                LRESULT(0)
+            }
+            WM_COMMAND => {
+                let id = (wparam.0 & 0xFFFF) as u16;
+                if id == HELLO_BUTTON_ID {}
+                LRESULT(0)
+            }
+            _ => unsafe { DefWindowProcW(self.hwnd, message, wparam, lparam) },
+        }
+    }
 }
 
 extern "system" fn window_proc(
-    window: HWND,
+    hwnd: HWND,
     message: u32,
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
     unsafe {
-        match message {
-            WM_DESTROY => {
-                PostQuitMessage(0);
-                LRESULT(0)
-            }
-            WM_COMMAND => {
-                let id = (wparam.0 & 0xFFFF) as u16;
-                if id == HELLO_BUTTON_ID {
-                    let state_ptr = GetWindowLongPtrW(window, GWLP_USERDATA) as *mut State;
-                    if !state_ptr.is_null() {
-                        let state = &mut *state_ptr;
-                        state.current_page += 1;
-                        let message = format!(
-                            "Hello! You have clicked the button {} times.",
-                            state.current_page
-                        );
-                        println!("{}", message);
-                    }
-                }
-                LRESULT(0)
-            }
-            WM_NCDESTROY => {
-                let state_ptr = GetWindowLongPtrW(window, GWLP_USERDATA) as *mut State;
-                if !state_ptr.is_null() {
-                    SetWindowLongPtrW(window, GWLP_USERDATA, 0);
-                    drop(Box::from_raw(state_ptr));
-                }
-                DefWindowProcW(window, message, wparam, lparam)
-            }
-            _ => DefWindowProcW(window, message, wparam, lparam),
+        let state_ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut WindowState;
+        if state_ptr.is_null() {
+            return DefWindowProcW(hwnd, message, wparam, lparam);
         }
+
+        let state = &mut *state_ptr;
+
+        if message == WM_NCDESTROY {
+            let result = state.handle_message(message, wparam, lparam);
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            drop(Box::from_raw(state_ptr));
+            return result;
+        }
+
+        state.handle_message(message, wparam, lparam)
     }
 }
