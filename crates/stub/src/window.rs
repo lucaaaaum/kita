@@ -3,18 +3,15 @@ use windows::Win32::Graphics::Gdi::{COLOR_WINDOW, HBRUSH};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA,
-    GetMessageW, GetWindowLongPtrW, HMENU, IDC_ARROW, LoadCursorW, MSG, PostQuitMessage,
-    RegisterClassW, SW_SHOW, SetWindowLongPtrW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE,
-    WINDOW_STYLE, WM_COMMAND, WM_DESTROY, WM_NCDESTROY, WNDCLASSW, WS_CHILD, WS_OVERLAPPEDWINDOW,
-    WS_VISIBLE,
+    GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, PostQuitMessage, RegisterClassW,
+    SW_SHOW, SetWindowLongPtrW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE,
+    WM_COMMAND, WM_DESTROY, WM_NCDESTROY, WNDCLASSW, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
 };
 use windows::core::{HSTRING, Result, w};
 
 pub struct Window {
     handle: HWND,
 }
-
-const HELLO_BUTTON_ID: u16 = 1;
 
 impl Window {
     pub fn new(title: &str) -> Result<Window> {
@@ -47,21 +44,6 @@ impl Window {
                 None,
             )?;
 
-            CreateWindowExW(
-                WINDOW_EX_STYLE::default(),
-                w!("BUTTON"),
-                w!("Say hello"),
-                WS_CHILD | WS_VISIBLE | WINDOW_STYLE(BS_PUSHBUTTON as u32),
-                20,
-                20,
-                120,
-                32,
-                Some(handle),
-                Some(HMENU(HELLO_BUTTON_ID as _)),
-                Some(instance.into()),
-                None,
-            )?;
-
             let window = Window { handle };
 
             window.initiate_state();
@@ -90,15 +72,57 @@ impl Window {
             SetWindowLongPtrW(self.handle, GWLP_USERDATA, pointer as isize);
         }
     }
+
+    pub fn add_button(
+        &self,
+        title: &str,
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+        on_clicked: impl FnMut() + 'static,
+    ) -> Result<()> {
+        unsafe {
+            let state_ptr = GetWindowLongPtrW(self.handle, GWLP_USERDATA) as *mut WindowState;
+            assert!(!state_ptr.is_null(), "window has no state attached");
+
+            let button_hwnd = CreateWindowExW(
+                WINDOW_EX_STYLE::default(),
+                w!("BUTTON"),
+                &HSTRING::from(title),
+                WS_CHILD | WS_VISIBLE | WINDOW_STYLE(BS_PUSHBUTTON as u32),
+                x,
+                y,
+                width,
+                height,
+                Some(self.handle),
+                None,
+                None,
+                None,
+            )?;
+
+            let state = &mut *state_ptr;
+            state.button = Some(button_hwnd);
+            state.button_callback = Some(Box::new(on_clicked));
+
+            Ok(())
+        }
+    }
 }
 
 struct WindowState {
     hwnd: HWND,
+    button: Option<HWND>,
+    button_callback: Option<Box<dyn FnMut()>>,
 }
 
 impl WindowState {
     fn new(hwnd: HWND) -> Self {
-        WindowState { hwnd }
+        WindowState {
+            hwnd,
+            button: None,
+            button_callback: None,
+        }
     }
 
     fn handle_message(&mut self, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -110,8 +134,16 @@ impl WindowState {
                 LRESULT(0)
             }
             WM_COMMAND => {
-                let id = (wparam.0 & 0xFFFF) as u16;
-                if id == HELLO_BUTTON_ID {}
+                let Some(button) = self.button else {
+                    return LRESULT(0);
+                };
+
+                let clicked = HWND(lparam.0 as _);
+                if clicked == button {
+                    if let Some(callback) = &mut self.button_callback {
+                        callback();
+                    }
+                }
                 LRESULT(0)
             }
             _ => unsafe { DefWindowProcW(self.hwnd, message, wparam, lparam) },
