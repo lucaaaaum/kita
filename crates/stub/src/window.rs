@@ -1,3 +1,6 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::{COLOR_WINDOW, HBRUSH};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -80,7 +83,7 @@ impl Window {
         y: i32,
         width: i32,
         height: i32,
-        on_clicked: impl FnMut() + 'static,
+        on_clicked: impl Fn() + 'static,
     ) -> Result<()> {
         unsafe {
             let state_ptr = GetWindowLongPtrW(self.handle, GWLP_USERDATA) as *mut WindowState;
@@ -101,9 +104,9 @@ impl Window {
                 None,
             )?;
 
-            let state = &mut *state_ptr;
-            let button = Button::new(button_hwnd, Box::new(on_clicked));
-            state.buttons.push(button);
+            let state = &*state_ptr;
+            let button = Button::new(button_hwnd, Rc::new(on_clicked));
+            state.buttons.borrow_mut().push(button);
 
             Ok(())
         }
@@ -112,18 +115,18 @@ impl Window {
 
 struct WindowState {
     hwnd: HWND,
-    buttons: Vec<Button>,
+    buttons: RefCell<Vec<Button>>,
 }
 
 impl WindowState {
     fn new(hwnd: HWND) -> Self {
         WindowState {
             hwnd,
-            buttons: Vec::new(),
+            buttons: RefCell::new(Vec::new()),
         }
     }
 
-    fn handle_message(&mut self, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    fn handle_message(&self, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         match message {
             WM_DESTROY => {
                 unsafe {
@@ -133,11 +136,15 @@ impl WindowState {
             }
             WM_COMMAND => {
                 let clicked = HWND(lparam.0 as _);
-                let Some(button) = self.buttons.iter_mut().find(|button| button.hwnd == clicked) else {
-                    return LRESULT(0);
+                let on_clicked = {
+                    let buttons = self.buttons.borrow();
+                    let Some(button) = buttons.iter().find(|button| button.hwnd == clicked) else {
+                        return LRESULT(0);
+                    };
+                    button.on_clicked.clone()
                 };
 
-                (button.on_clicked)();
+                on_clicked();
                 LRESULT(0)
             }
             _ => unsafe { DefWindowProcW(self.hwnd, message, wparam, lparam) },
@@ -157,7 +164,7 @@ extern "system" fn window_proc(
             return DefWindowProcW(hwnd, message, wparam, lparam);
         }
 
-        let state = &mut *state_ptr;
+        let state = &*state_ptr;
 
         if message == WM_NCDESTROY {
             let result = state.handle_message(message, wparam, lparam);
@@ -172,11 +179,11 @@ extern "system" fn window_proc(
 
 struct Button {
     hwnd: HWND,
-    on_clicked: Box<dyn FnMut()>,
+    on_clicked: Rc<dyn Fn()>,
 }
 
 impl Button {
-    fn new(hwnd: HWND, on_clicked: Box<dyn FnMut()>) -> Self {
+    fn new(hwnd: HWND, on_clicked: Rc<dyn Fn()>) -> Self {
         Button { hwnd, on_clicked }
     }
 }
