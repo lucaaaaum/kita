@@ -102,8 +102,8 @@ impl Window {
             )?;
 
             let state = &mut *state_ptr;
-            state.button = Some(button_hwnd);
-            state.button_callback = Some(Box::new(on_clicked));
+            let button = Button::new(button_hwnd, Box::new(on_clicked));
+            state.buttons.push(button);
 
             Ok(())
         }
@@ -112,16 +112,14 @@ impl Window {
 
 struct WindowState {
     hwnd: HWND,
-    button: Option<HWND>,
-    button_callback: Option<Box<dyn FnMut()>>,
+    buttons: Vec<Button>,
 }
 
 impl WindowState {
     fn new(hwnd: HWND) -> Self {
         WindowState {
             hwnd,
-            button: None,
-            button_callback: None,
+            buttons: Vec::new(),
         }
     }
 
@@ -134,16 +132,12 @@ impl WindowState {
                 LRESULT(0)
             }
             WM_COMMAND => {
-                let Some(button) = self.button else {
+                let clicked = HWND(lparam.0 as _);
+                let Some(button) = self.buttons.iter_mut().find(|button| button.hwnd == clicked) else {
                     return LRESULT(0);
                 };
 
-                let clicked = HWND(lparam.0 as _);
-                if clicked == button {
-                    if let Some(callback) = &mut self.button_callback {
-                        callback();
-                    }
-                }
+                (button.on_clicked)();
                 LRESULT(0)
             }
             _ => unsafe { DefWindowProcW(self.hwnd, message, wparam, lparam) },
@@ -173,5 +167,16 @@ extern "system" fn window_proc(
         }
 
         state.handle_message(message, wparam, lparam)
+    }
+}
+
+struct Button {
+    hwnd: HWND,
+    on_clicked: Box<dyn FnMut()>,
+}
+
+impl Button {
+    fn new(hwnd: HWND, on_clicked: Box<dyn FnMut()>) -> Self {
+        Button { hwnd, on_clicked }
     }
 }
