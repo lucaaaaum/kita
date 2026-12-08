@@ -5,15 +5,12 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
     DWMSBT_MAINWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DwmSetWindowAttribute,
 };
-use windows::Win32::Graphics::Gdi::{COLOR_WINDOW, HBRUSH};
+use windows::Win32::Graphics::Gdi::{COLOR_WINDOW, CreateFontIndirectW, HBRUSH, HFONT};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA,
-    GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, PostQuitMessage, RegisterClassW,
-    SW_SHOW, SetWindowLongPtrW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE,
-    WM_COMMAND, WM_DESTROY, WM_NCDESTROY, WNDCLASSW, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+    BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, NONCLIENTMETRICSW, PostQuitMessage, RegisterClassW, SPI_GETNONCLIENTMETRICS, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetWindowLongPtrW, ShowWindow, SystemParametersInfoW, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_COMMAND, WM_DESTROY, WM_NCDESTROY, WM_SETFONT, WNDCLASSW, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
 };
-use windows::core::{HSTRING, Result, w};
+use windows::core::{HSTRING, Owned, Result, w};
 
 pub struct Window {
     handle: HWND,
@@ -60,7 +57,7 @@ impl Window {
                 std::mem::size_of_val(&backdrop) as u32,
             );
 
-            window.initiate_state();
+            window.initiate_state()?;
 
             Ok(window)
         }
@@ -79,12 +76,13 @@ impl Window {
         Ok(())
     }
 
-    fn initiate_state(&self) {
+    fn initiate_state(&self) -> Result<()> {
         unsafe {
-            let state = Box::new(WindowState::new(self.handle));
+            let state = Box::new(WindowState::new(self.handle)?);
             let pointer: *mut WindowState = Box::into_raw(state);
             SetWindowLongPtrW(self.handle, GWLP_USERDATA, pointer as isize);
         }
+        Ok(())
     }
 
     pub fn add_button(
@@ -116,6 +114,15 @@ impl Window {
             )?;
 
             let state = &*state_ptr;
+
+            let font: HFONT = *state.font;
+            SendMessageW(
+                button_hwnd,
+                WM_SETFONT,
+                Some(WPARAM(font.0 as usize)),
+                Some(LPARAM(1)),
+            );
+
             let button = Button::new(button_hwnd, Rc::new(on_clicked));
             state.buttons.borrow_mut().push(button);
 
@@ -127,14 +134,16 @@ impl Window {
 struct WindowState {
     hwnd: HWND,
     buttons: RefCell<Vec<Button>>,
+    font: Owned<HFONT>,
 }
 
 impl WindowState {
-    fn new(hwnd: HWND) -> Self {
-        WindowState {
+    fn new(hwnd: HWND) -> Result<Self> {
+        Ok(WindowState {
             hwnd,
             buttons: RefCell::new(Vec::new()),
-        }
+            font: system_ui_font()?,
+        })
     }
 
     fn handle_message(&self, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -163,6 +172,21 @@ impl WindowState {
     }
 }
 
+fn system_ui_font() -> Result<Owned<HFONT>> {
+    unsafe {
+        let mut metrics = NONCLIENTMETRICSW {
+            cbSize: std::mem::size_of::<NONCLIENTMETRICSW>() as u32,
+            ..Default::default()
+        };
+        SystemParametersInfoW(
+            SPI_GETNONCLIENTMETRICS,
+            metrics.cbSize,
+            Some(&mut metrics as *mut _ as _),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )?;
+        Ok(Owned::new(CreateFontIndirectW(&metrics.lfMessageFont)))
+    }
+}
 extern "system" fn window_proc(
     hwnd: HWND,
     message: u32,

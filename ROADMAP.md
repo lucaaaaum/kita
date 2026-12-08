@@ -40,7 +40,7 @@
 Only documented Windows APIs: the clickable controls are owner-drawn instead of relying on the undocumented dark theme for Win32 controls.
 
 - [x] Mica title bar on Windows 11 22H2 and later, ignored silently elsewhere.
-- [ ] The system UI font (Segoe UI) on every control, instead of the legacy System font.
+- [x] The system UI font (Segoe UI) on every control, instead of the legacy System font.
 - [ ] Palette with light and dark colours, chosen from the user's theme (`AppsUseLightTheme`) and switched live on `WM_SETTINGCHANGE`.
 - [ ] Dark title bar (`DWMWA_USE_IMMERSIVE_DARK_MODE`) and window background following the palette.
 - [ ] Labels and text boxes coloured through `WM_CTLCOLORSTATIC` and `WM_CTLCOLOREDIT`.
