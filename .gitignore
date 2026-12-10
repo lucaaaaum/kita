@@ -38,3 +38,4 @@ target/
 # Local test input and output for the compiler
 /test-files/
 /setup.exe
+/extracted/
