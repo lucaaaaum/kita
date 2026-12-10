@@ -19,14 +19,16 @@
 - [ ] Choose Lua, JavaScript or both for installer scripts.
 - [ ] Embed the engine in the compiler and the runtime.
 - [ ] Scripting API: installer metadata, files to install, pages, and hooks around each install step.
+- [ ] Error type shared by the wizard's callbacks. Button callbacks currently return `windows::core::Result`, which can't hold I/O errors (such as a failed payload extraction) or script errors, so they end up handled inconsistently inside each callback.
 
 ## Compiler
 
 - [ ] `kita build setup.lua` command that turns a script into a single `setup.exe`.
 - [ ] Command-line interface built on clap (subcommands, flags, generated help, shell completions), replacing the temporary positional arguments.
 - [ ] Polished terminal output, in the spirit of Charm's tools: coloured help, readable logs, progress bars while compressing, and rich error reports. Candidates to evaluate: indicatif for progress, miette for errors.
+- [ ] The runtime stub embedded in the `kita` binary (`include_bytes!`), so users never build or point to it. The compiler crate's `build.rs` builds the stub first.
 - [ ] Payload format: the compressed files and the script, appended to the runtime stub.
-- [ ] Zip as the first payload format. A zip keeps its central directory at the end, so one appended to the stub can still be read as a zip, the way classic self-extracting archives work.
+- [x] Zip as the first payload format. A zip keeps its central directory at the end, so one appended to the stub can still be read as a zip, the way classic self-extracting archives work.
 - [ ] Compression format. Zip compresses each file on its own, so a solid format such as 7z may compress better later. Every format the compiler can write must also be readable by the stub, which adds to the size of every `setup.exe`, so formats are added only when needed. The payload code sits behind a small module in each crate, and becomes a trait once a second format exists. Rar is excluded: the format is proprietary and its license doesn't allow creating archives.
 - [ ] Errors that point to the line in the script that caused them.
 
