@@ -23,8 +23,11 @@
 ## Compiler
 
 - [ ] `kita build setup.lua` command that turns a script into a single `setup.exe`.
+- [ ] Command-line interface built on clap (subcommands, flags, generated help, shell completions), replacing the temporary positional arguments.
+- [ ] Polished terminal output, in the spirit of Charm's tools: coloured help, readable logs, progress bars while compressing, and rich error reports. Candidates to evaluate: indicatif for progress, miette for errors.
 - [ ] Payload format: the compressed files and the script, appended to the runtime stub.
-- [ ] Compression format.
+- [ ] Zip as the first payload format. A zip keeps its central directory at the end, so one appended to the stub can still be read as a zip, the way classic self-extracting archives work.
+- [ ] Compression format. Zip compresses each file on its own, so a solid format such as 7z may compress better later. Every format the compiler can write must also be readable by the stub, which adds to the size of every `setup.exe`, so formats are added only when needed. The payload code sits behind a small module in each crate, and becomes a trait once a second format exists. Rar is excluded: the format is proprietary and its license doesn't allow creating archives.
 - [ ] Errors that point to the line in the script that caused them.
 
 ## Runtime
