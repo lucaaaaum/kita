@@ -8,7 +8,12 @@ use windows::Win32::Graphics::Dwm::{
 use windows::Win32::Graphics::Gdi::{COLOR_WINDOW, CreateFontIndirectW, HBRUSH, HFONT};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, NONCLIENTMETRICSW, PostQuitMessage, RegisterClassW, SPI_GETNONCLIENTMETRICS, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetWindowLongPtrW, ShowWindow, SystemParametersInfoW, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_COMMAND, WM_DESTROY, WM_NCDESTROY, WM_SETFONT, WNDCLASSW, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+    BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA,
+    GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, NONCLIENTMETRICSW, PostMessageW,
+    PostQuitMessage, RegisterClassW, SPI_GETNONCLIENTMETRICS, SW_SHOW,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetWindowLongPtrW, ShowWindow,
+    SystemParametersInfoW, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_COMMAND,
+    WM_DESTROY, WM_NCDESTROY, WM_SETFONT, WNDCLASSW, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
 };
 use windows::core::{HSTRING, Owned, Result, w};
 
@@ -92,7 +97,7 @@ impl Window {
         y: i32,
         width: i32,
         height: i32,
-        on_clicked: impl Fn() + 'static,
+        on_clicked: impl Fn(&Window) -> Result<()> + 'static,
     ) -> Result<()> {
         unsafe {
             let state_ptr = GetWindowLongPtrW(self.handle, GWLP_USERDATA) as *mut WindowState;
@@ -129,6 +134,10 @@ impl Window {
             Ok(())
         }
     }
+
+    pub fn close(&self) -> Result<()> {
+        unsafe { PostMessageW(Some(self.handle), WM_CLOSE, WPARAM(0), LPARAM(0)) }
+    }
 }
 
 struct WindowState {
@@ -164,7 +173,9 @@ impl WindowState {
                     button.on_clicked.clone()
                 };
 
-                on_clicked();
+                if let Err(error) = on_clicked(&Window { handle: self.hwnd }) {
+                    eprintln!("button click handler failed: {error}")
+                }
                 LRESULT(0)
             }
             _ => unsafe { DefWindowProcW(self.hwnd, message, wparam, lparam) },
@@ -212,13 +223,15 @@ extern "system" fn window_proc(
     }
 }
 
+type ClickHandler = Rc<dyn Fn(&Window) -> Result<()>>;
+
 struct Button {
     hwnd: HWND,
-    on_clicked: Rc<dyn Fn()>,
+    on_clicked: ClickHandler,
 }
 
 impl Button {
-    fn new(hwnd: HWND, on_clicked: Rc<dyn Fn()>) -> Self {
+    fn new(hwnd: HWND, on_clicked: ClickHandler) -> Self {
         Button { hwnd, on_clicked }
     }
 }
