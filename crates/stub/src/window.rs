@@ -15,14 +15,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SystemParametersInfoW, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_COMMAND,
     WM_DESTROY, WM_NCDESTROY, WM_SETFONT, WNDCLASSW, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
 };
-use windows::core::{HSTRING, Owned, Result, w};
+use windows::core::{HSTRING, Owned, w};
+
+use crate::error::Result;
 
 pub struct Window {
     handle: HWND,
 }
 
 impl Window {
-    pub fn new(title: &str) -> Result<Window> {
+    pub fn new(title: &str) -> windows::core::Result<Window> {
         unsafe {
             let instance = GetModuleHandleW(None)?;
             let class_name = w!("KitaWindow");
@@ -68,7 +70,7 @@ impl Window {
         }
     }
 
-    pub fn run(self) -> Result<()> {
+    pub fn run(self) -> windows::core::Result<()> {
         unsafe {
             let _ = ShowWindow(self.handle, SW_SHOW);
 
@@ -81,7 +83,7 @@ impl Window {
         Ok(())
     }
 
-    fn initiate_state(&self) -> Result<()> {
+    fn initiate_state(&self) -> windows::core::Result<()> {
         unsafe {
             let state = Box::new(WindowState::new(self.handle)?);
             let pointer: *mut WindowState = Box::into_raw(state);
@@ -98,7 +100,7 @@ impl Window {
         width: i32,
         height: i32,
         on_clicked: impl Fn(&Window) -> Result<()> + 'static,
-    ) -> Result<()> {
+    ) -> windows::core::Result<()> {
         unsafe {
             let state_ptr = GetWindowLongPtrW(self.handle, GWLP_USERDATA) as *mut WindowState;
             assert!(!state_ptr.is_null(), "window has no state attached");
@@ -135,7 +137,7 @@ impl Window {
         }
     }
 
-    pub fn close(&self) -> Result<()> {
+    pub fn close(&self) -> windows::core::Result<()> {
         unsafe { PostMessageW(Some(self.handle), WM_CLOSE, WPARAM(0), LPARAM(0)) }
     }
 }
@@ -147,7 +149,7 @@ struct WindowState {
 }
 
 impl WindowState {
-    fn new(hwnd: HWND) -> Result<Self> {
+    fn new(hwnd: HWND) -> windows::core::Result<Self> {
         Ok(WindowState {
             hwnd,
             buttons: RefCell::new(Vec::new()),
@@ -183,7 +185,7 @@ impl WindowState {
     }
 }
 
-fn system_ui_font() -> Result<Owned<HFONT>> {
+fn system_ui_font() -> windows::core::Result<Owned<HFONT>> {
     unsafe {
         let mut metrics = NONCLIENTMETRICSW {
             cbSize: std::mem::size_of::<NONCLIENTMETRICSW>() as u32,
