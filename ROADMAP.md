@@ -19,7 +19,9 @@
 - [ ] Choose Lua, JavaScript or both for installer scripts.
 - [ ] Embed the engine in the compiler and the runtime.
 - [ ] Scripting API: installer metadata, files to install, pages, and hooks around each install step.
-- [ ] Error type shared by the wizard's callbacks. Button callbacks currently return `windows::core::Result`, which can't hold I/O errors (such as a failed payload extraction) or script errors, so they end up handled inconsistently inside each callback.
+- [x] Error type shared by the wizard's callbacks, holding Windows and I/O errors, so callbacks return failures with `?` and the window reports them in one place.
+- [ ] Script errors in the shared error type, once a scripting engine is embedded.
+- [ ] Failed callbacks reported in a message box instead of on stderr, which a GUI program doesn't have.
 
 ## Compiler
 

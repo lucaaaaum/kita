@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 
+mod error;
 mod payload;
 mod window;
 
@@ -18,13 +19,8 @@ fn main() -> windows::core::Result<()> {
         Ok(())
     })?;
     window.add_button("Install", 16, 64, 200, 32, |window| {
-        if let Err(error) = payload::extract_payload(Path::new("extracted")) {
-            eprintln!("install failed: {error}");
-            return Ok(());
-        }
-
+        payload::extract_payload(Path::new("extracted"))?;
         window.close()?;
-
         Ok(())
     })?;
     window.run()
