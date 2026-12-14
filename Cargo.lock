@@ -31,6 +31,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "build-rs"
+version = "0.3.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f33498dde6d47bf09454b1c7221c888ddb2a59000b3b45fa155627d98fcb646e"
+dependencies = [
+ "unicode-ident",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -307,6 +316,7 @@ dependencies = [
 name = "kita"
 version = "0.1.0"
 dependencies = [
+ "build-rs",
  "zip",
 ]
 

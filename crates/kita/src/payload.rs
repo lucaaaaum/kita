@@ -1,15 +1,14 @@
 use std::{
     fs::{self, File},
-    io,
+    io::{self, Write},
     path::{Path, PathBuf},
 };
 
 use zip::{ZipWriter, write::SimpleFileOptions};
 
-pub fn write_payload(stub: &Path, source_dir: &Path, output: &Path) -> std::io::Result<()> {
-    let mut stub_file = File::open(stub)?;
+pub fn write_payload(stub: &[u8], source_dir: &Path, output: &Path) -> std::io::Result<()> {
     let mut output_file = File::create(output)?;
-    io::copy(&mut stub_file, &mut output_file)?;
+    output_file.write_all(stub)?;
 
     let mut zip = ZipWriter::new(output_file);
     let options = SimpleFileOptions::default();
