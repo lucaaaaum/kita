@@ -30,7 +30,7 @@
 - [ ] Command-line interface built on clap (subcommands, flags, generated help, shell completions), replacing the temporary positional arguments.
 - [ ] Polished terminal output, in the spirit of Charm's tools: coloured help, readable logs, progress bars while compressing, and rich error reports. Candidates to evaluate: indicatif for progress, miette for errors.
 - [x] The runtime stub embedded in the `kita` binary (`include_bytes!`), so users never build or point to it. The compiler crate's `build.rs` builds the stub first, in its own target directory so the nested Cargo doesn't wait on the outer one's lock.
-- [ ] Embedded stub following the build profile: `build.rs` always builds and embeds a debug stub, even in a release build of `kita`.
+- [x] Embedded stub following the build profile, so a release build of `kita` embeds a release stub.
 - [ ] Payload format: the compressed files and the script, appended to the runtime stub.
 - [x] Zip as the first payload format. A zip keeps its central directory at the end, so one appended to the stub can still be read as a zip, the way classic self-extracting archives work.
 - [ ] Compression format. Zip compresses each file on its own, so a solid format such as 7z may compress better later. Every format the compiler can write must also be readable by the stub, which adds to the size of every `setup.exe`, so formats are added only when needed. The payload code sits behind a small module in each crate, and becomes a trait once a second format exists. Rar is excluded: the format is proprietary and its license doesn't allow creating archives.
