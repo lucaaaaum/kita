@@ -10,7 +10,7 @@
 
 - [x] Nix dev shell with Rust, the Windows target, MinGW-w64 as the linker, and Wine, so kita builds and runs from Linux.
 - [x] Cargo workspace with the compiler and the runtime stub.
-- [ ] Release profile tuned for a small stub (size optimisation, LTO, stripped symbols, `panic = "abort"`).
+- [x] Release profile tuned for a small stub (size optimisation, LTO, stripped symbols, `panic = "abort"`).
 - [ ] Stub of at most 1 MB: a release `setup.exe` with an empty payload, including the script engine and the built-in pages. For comparison, NSIS adds about 34 KB to its payload, WiX's Burn aimed for under 256 KB, and Inno Setup adds about 1.5 MB with all its features.
 - [x] Manifest compiled into every `.exe`, enabling modern visual styles (Common Controls v6) and DPI awareness.
 - [ ] CI that builds on Linux and runs the tests on a Windows runner.
