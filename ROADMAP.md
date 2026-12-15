@@ -77,6 +77,17 @@ Only documented Windows APIs: the clickable controls are owner-drawn instead of 
 
 - [ ] Signing the generated `setup.exe`, also from Linux (`osslsigncode`).
 
+## Before v0.1.0
+
+A review pass over the whole codebase before the first release.
+
+- [ ] Memory and resource leaks: every allocation, handle and lock is released on every path, including error paths (for example the clipboard block when `GlobalLock` fails).
+- [ ] Bugs: a review of the `unsafe` code in particular, and tests for the parts that can be tested on Linux.
+- [ ] Performance: compression and extraction speed with large payloads, the cost of `opt-level = "z"` on decompression, and the stub's startup time.
+- [ ] Size: the stub still within the 1 MB goal, with `opt-level = "z"` and `"s"` compared again.
+- [ ] Behaviour on real Windows 10 and 11: appearance, elevation prompts, and antivirus false positives.
+- [ ] Documentation: a README with installation, a first script, and the scripting API.
+
 ## Later
 
 These come after v0.1.0.
