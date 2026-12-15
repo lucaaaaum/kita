@@ -177,7 +177,7 @@ impl WindowState {
                 };
 
                 if let Err(error) = on_clicked(&Window { handle: self.hwnd }) {
-                    eprintln!("button click handler failed: {error}")
+                    let _ = show_error(Some(self.hwnd), &error.to_string());
                 }
                 LRESULT(0)
             }
@@ -239,9 +239,10 @@ impl Button {
     }
 }
 
-pub fn show_error(details: &str) -> windows::core::Result<()> {
+pub fn show_error(parent: Option<HWND>, details: &str) -> windows::core::Result<()> {
     let details = HSTRING::from(details);
     let config = TASKDIALOGCONFIG {
+        hwndParent: parent.unwrap_or_default(),
         cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
         pszWindowTitle: w!("Setup"),
         pszMainInstruction: w!("Setup ran into an unexpected problem."),

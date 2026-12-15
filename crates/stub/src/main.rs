@@ -12,7 +12,7 @@ use crate::error::Result;
 
 fn main() -> ExitCode {
     if let Err(error) = run() {
-        let _ = window::show_error(&error.to_string());
+        let _ = window::show_error(None, &error.to_string());
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
@@ -36,6 +36,12 @@ fn run() -> Result<()> {
         payload::extract_payload(Path::new("extracted"))?;
         window.close()?;
         Ok(())
+    })?;
+    window.add_button("Panic", 232, 64, 200, 32, |_window| {
+        panic!("This is a test panic!");
+    })?;
+    window.add_button("Error", 16, 112, 200, 32, |_window| {
+        Err(std::io::Error::other("test error").into())
     })?;
 
     window.run()?;
