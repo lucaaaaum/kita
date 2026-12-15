@@ -22,7 +22,7 @@
 - [ ] Scripting API: installer metadata, files to install, pages, and hooks around each install step.
 - [x] Error type shared by the wizard's callbacks, holding Windows and I/O errors, so callbacks return failures with `?` and the window reports them in one place.
 - [x] Script errors in the shared error type, once a scripting engine is embedded.
-- [ ] Failed callbacks reported in a message box instead of on stderr, which a GUI program doesn't have.
+- [ ] Unexpected errors (a failed callback, or a script error the script didn't catch with `pcall`) reported in a task dialog (`TaskDialogIndirect`) instead of on stderr, which a GUI program doesn't have: a short message for the end user, the full error behind the dialog's "See details" toggle, and a button that copies it to the clipboard.
 
 ## Compiler
 
@@ -43,6 +43,7 @@
 - [ ] Main window with a banner, a page area and Back/Next/Cancel buttons, built from native Windows controls.
 - [ ] Built-in pages: welcome, license, install directory, progress and finish.
 - [ ] Custom pages defined by the script.
+- [ ] Translations of kita's built-in texts (pages, buttons, the error dialog), currently in English only, picked from the user's Windows display language, with English as the fallback. Scripts can provide translations for their own texts.
 
 ### Appearance
 

@@ -4,16 +4,24 @@ mod error;
 mod payload;
 mod window;
 
-use std::path::Path;
+use std::{path::Path, process::ExitCode};
 
 use window::Window;
 
 use crate::error::Result;
 
-fn main() -> Result<()> {
+fn main() -> ExitCode {
+    if let Err(error) = run() {
+        let _ = window::show_error(&error.to_string());
+        return ExitCode::FAILURE;
+    }
+    ExitCode::SUCCESS
+}
+
+fn run() -> Result<()> {
     let lua = mlua::Lua::new();
     let script = payload::read_script()?;
-    lua.load(script).exec()?;
+    lua.load(script).set_name("@setup.lua").exec()?;
 
     let window = Window::new("kita")?;
     window.add_button("Hello, world!", 16, 16, 200, 32, |_window| {

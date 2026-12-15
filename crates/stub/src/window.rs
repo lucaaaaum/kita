@@ -7,6 +7,7 @@ use windows::Win32::Graphics::Dwm::{
 };
 use windows::Win32::Graphics::Gdi::{COLOR_WINDOW, CreateFontIndirectW, HBRUSH, HFONT};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Controls::{TASKDIALOGCONFIG, TDCBF_CLOSE_BUTTON, TaskDialogIndirect};
 use windows::Win32::UI::WindowsAndMessaging::{
     BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA,
     GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, NONCLIENTMETRICSW, PostMessageW,
@@ -15,7 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SystemParametersInfoW, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_COMMAND,
     WM_DESTROY, WM_NCDESTROY, WM_SETFONT, WNDCLASSW, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
 };
-use windows::core::{HSTRING, Owned, w};
+use windows::core::{HSTRING, Owned, PCWSTR, w};
 
 use crate::error::Result;
 
@@ -236,4 +237,17 @@ impl Button {
     fn new(hwnd: HWND, on_clicked: ClickHandler) -> Self {
         Button { hwnd, on_clicked }
     }
+}
+
+pub fn show_error(details: &str) -> windows::core::Result<()> {
+    let details = HSTRING::from(details);
+    let config = TASKDIALOGCONFIG {
+        cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
+        pszWindowTitle: w!("Setup"),
+        pszMainInstruction: w!("Setup ran into an unexpected problem."),
+        pszExpandedInformation: PCWSTR(details.as_ptr()),
+        dwCommonButtons: TDCBF_CLOSE_BUTTON,
+        ..Default::default()
+    };
+    unsafe { TaskDialogIndirect(&config, None, None, None) }
 }
