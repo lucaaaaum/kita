@@ -1,13 +1,22 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{
+    GlobalFree, HANDLE, HWND, LPARAM, LRESULT, S_FALSE, S_OK, WPARAM,
+};
 use windows::Win32::Graphics::Dwm::{
     DWMSBT_MAINWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DwmSetWindowAttribute,
 };
 use windows::Win32::Graphics::Gdi::{COLOR_WINDOW, CreateFontIndirectW, HBRUSH, HFONT};
+use windows::Win32::System::DataExchange::{
+    CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Controls::{TASKDIALOGCONFIG, TDCBF_CLOSE_BUTTON, TaskDialogIndirect};
+use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
+use windows::Win32::System::Ole::CF_UNICODETEXT;
+use windows::Win32::UI::Controls::{
+    TASKDIALOG_BUTTON, TASKDIALOGCONFIG, TDCBF_CLOSE_BUTTON, TDN_BUTTON_CLICKED, TaskDialogIndirect,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA,
     GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, NONCLIENTMETRICSW, PostMessageW,
@@ -16,7 +25,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SystemParametersInfoW, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_COMMAND,
     WM_DESTROY, WM_NCDESTROY, WM_SETFONT, WNDCLASSW, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
 };
-use windows::core::{HSTRING, Owned, PCWSTR, w};
+use windows::core::{HRESULT, HSTRING, Owned, PCWSTR, w};
 
 use crate::error::Result;
 
@@ -241,6 +250,12 @@ impl Button {
 
 pub fn show_error(parent: Option<HWND>, details: &str) -> windows::core::Result<()> {
     let details = HSTRING::from(details);
+
+    let buttons = [TASKDIALOG_BUTTON {
+        nButtonID: COPY_DETAILS,
+        pszButtonText: w!("Copy details"),
+    }];
+
     let config = TASKDIALOGCONFIG {
         hwndParent: parent.unwrap_or_default(),
         cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
@@ -248,7 +263,62 @@ pub fn show_error(parent: Option<HWND>, details: &str) -> windows::core::Result<
         pszMainInstruction: w!("Setup ran into an unexpected problem."),
         pszExpandedInformation: PCWSTR(details.as_ptr()),
         dwCommonButtons: TDCBF_CLOSE_BUTTON,
+        pButtons: buttons.as_ptr(),
+        cButtons: buttons.len() as u32,
+        pfCallback: Some(task_dialog_callback),
+        lpCallbackData: details.as_ptr() as isize,
         ..Default::default()
     };
+
     unsafe { TaskDialogIndirect(&config, None, None, None) }
+}
+
+const COPY_DETAILS: i32 = 100;
+
+unsafe extern "system" fn task_dialog_callback(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    _lparam: LPARAM,
+    data: isize,
+) -> HRESULT {
+    if msg == TDN_BUTTON_CLICKED.0 as u32 && wparam.0 == COPY_DETAILS as usize {
+        let details_ptr = PCWSTR(data as *const u16);
+        let _ = copy_to_clipboard(hwnd, details_ptr);
+        return S_FALSE;
+    }
+    S_OK
+}
+
+fn copy_to_clipboard(owner: HWND, text: PCWSTR) -> windows::core::Result<()> {
+    unsafe {
+        OpenClipboard(Some(owner))?;
+        let result = put_text_on_clipboard(text);
+        let _ = CloseClipboard();
+        result
+    }
+}
+
+unsafe fn put_text_on_clipboard(text: PCWSTR) -> windows::core::Result<()> {
+    unsafe {
+        EmptyClipboard()?;
+
+        let wide = text.as_wide();
+        let size = (wide.len() + 1) * size_of::<u16>();
+        let memory = GlobalAlloc(GMEM_MOVEABLE, size)?;
+
+        let destination = GlobalLock(memory) as *mut u16;
+        if destination.is_null() {
+            return Err(windows::core::Error::from_thread());
+        }
+        std::ptr::copy_nonoverlapping(wide.as_ptr(), destination, wide.len());
+        *destination.add(wide.len()) = 0;
+        let _ = GlobalUnlock(memory);
+
+        if let Err(error) = SetClipboardData(CF_UNICODETEXT.0 as u32, Some(HANDLE(memory.0))) {
+            let _ = GlobalFree(Some(memory));
+            return Err(error);
+        }
+        Ok(())
+    }
 }

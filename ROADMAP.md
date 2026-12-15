@@ -14,6 +14,7 @@
 - [ ] Stub of at most 1 MB: a release `setup.exe` with an empty payload, including the script engine and the built-in pages. For comparison, NSIS adds about 34 KB to its payload, WiX's Burn aimed for under 256 KB, and Inno Setup adds about 1.5 MB with all its features.
 - [x] Manifest compiled into every `.exe`, enabling modern visual styles (Common Controls v6) and DPI awareness.
 - [ ] CI that builds on Linux and runs the tests on a Windows runner.
+- [ ] Decide how `window.rs` imports Win32 functions. Elsewhere, functions are called through their module (`env::var`, `output::rustc_env`) and only types are imported directly, but `window.rs` imports its Win32 functions directly (`CreateWindowExW`, `OpenClipboard`, …). Either keep that as an exception for the Win32 module, whose names are distinctive, or call them through their module (`DataExchange::OpenClipboard`) like the rest of the code.
 
 ## Scripting
 
@@ -22,7 +23,7 @@
 - [ ] Scripting API: installer metadata, files to install, pages, and hooks around each install step.
 - [x] Error type shared by the wizard's callbacks, holding Windows and I/O errors, so callbacks return failures with `?` and the window reports them in one place.
 - [x] Script errors in the shared error type, once a scripting engine is embedded.
-- [ ] Unexpected errors (a failed callback, or a script error the script didn't catch with `pcall`) reported in a task dialog (`TaskDialogIndirect`) instead of on stderr, which a GUI program doesn't have: a short message for the end user, the full error behind the dialog's "See details" toggle, and a button that copies it to the clipboard.
+- [x] Unexpected errors (a failed callback, or a script error the script didn't catch with `pcall`) reported in a task dialog (`TaskDialogIndirect`) instead of on stderr, which a GUI program doesn't have: a short message for the end user, the full error behind the dialog's "See details" toggle, and a button that copies it to the clipboard.
 - [ ] Panics (bugs in kita itself) reported in the same task dialog, through a panic hook (`std::panic::set_hook`), which still runs with `panic = "abort"`, so the installer never disappears without a message.
 
 ## Compiler
