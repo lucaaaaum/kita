@@ -17,11 +17,11 @@
 
 ## Scripting
 
-- [ ] Choose Lua, JavaScript or both for installer scripts.
+- [x] Lua for installer scripts, through `mlua` with vendored Lua 5.4, which adds about 292 KB to the stub. JavaScript stays a possible second language later, behind the same scripting interface.
 - [ ] Embed the engine in the compiler and the runtime.
 - [ ] Scripting API: installer metadata, files to install, pages, and hooks around each install step.
 - [x] Error type shared by the wizard's callbacks, holding Windows and I/O errors, so callbacks return failures with `?` and the window reports them in one place.
-- [ ] Script errors in the shared error type, once a scripting engine is embedded.
+- [x] Script errors in the shared error type, once a scripting engine is embedded.
 - [ ] Failed callbacks reported in a message box instead of on stderr, which a GUI program doesn't have.
 
 ## Compiler
@@ -31,7 +31,7 @@
 - [ ] Polished terminal output, in the spirit of Charm's tools: coloured help, readable logs, progress bars while compressing, and rich error reports. Candidates to evaluate: indicatif for progress, miette for errors.
 - [x] The runtime stub embedded in the `kita` binary (`include_bytes!`), so users never build or point to it. The compiler crate's `build.rs` builds the stub first, in its own target directory so the nested Cargo doesn't wait on the outer one's lock.
 - [x] Embedded stub following the build profile, so a release build of `kita` embeds a release stub.
-- [ ] Payload format: the compressed files and the script, appended to the runtime stub.
+- [x] Payload format: the compressed files and the script, appended to the runtime stub. The files to install sit under `files/` and kita's own data under `kita/` (the script as `kita/setup.lua`), so no file name chosen by a developer can collide with kita's.
 - [x] Zip as the first payload format. A zip keeps its central directory at the end, so one appended to the stub can still be read as a zip, the way classic self-extracting archives work.
 - [ ] Compression format. Zip compresses each file on its own, so a solid format such as 7z may compress better later. Every format the compiler can write must also be readable by the stub, which adds to the size of every `setup.exe`, so formats are added only when needed. The payload code sits behind a small module in each crate, and becomes a trait once a second format exists. Rar is excluded: the format is proprietary and its license doesn't allow creating archives.
 - [ ] Errors that point to the line in the script that caused them.
@@ -76,4 +76,7 @@ Only documented Windows APIs: the clickable controls are owner-drawn instead of 
 
 ## Later
 
+These come after v0.1.0.
+
 - [ ] Installing onto a remote Linux server from the Windows machine running the installer.
+- [ ] Importer for Inno Setup scripts (`kita import setup.iss`), to help existing Inno projects move to kita. It turns the declarative sections (`[Setup]`, `[Files]`, `[Icons]`, `[Registry]`, …) into a kita Lua script and marks the Pascal Script in `[Code]` for manual porting. Running Pascal Script itself is out of scope: Inno's code calls its own API (`WizardForm`, `CurStepChanged`, `ExpandConstant`, …), so supporting the language alone wouldn't let those scripts run.

@@ -1,7 +1,7 @@
 use std::{
     env,
     fs::{self, File},
-    io,
+    io::{self, Read},
     path::Path,
 };
 
@@ -20,6 +20,9 @@ pub fn extract_payload(destination: &Path) -> io::Result<()> {
                 "unsafe path in payload: {raw_name}"
             )));
         };
+        let Ok(name) = name.strip_prefix("files") else {
+            continue;
+        };
         let path = destination.join(name);
 
         if let Some(parent) = path.parent() {
@@ -31,4 +34,15 @@ pub fn extract_payload(destination: &Path) -> io::Result<()> {
     }
 
     Ok(())
+}
+
+pub fn read_script() -> io::Result<String> {
+    let exe = File::open(env::current_exe()?)?;
+    let mut archive = ZipArchive::new(exe)?;
+
+    let mut entry = archive.by_name("kita/setup.lua")?;
+    let mut script = String::new();
+    entry.read_to_string(&mut script)?;
+
+    Ok(script)
 }

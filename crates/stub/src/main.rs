@@ -8,7 +8,13 @@ use std::path::Path;
 
 use window::Window;
 
-fn main() -> windows::core::Result<()> {
+use crate::error::Result;
+
+fn main() -> Result<()> {
+    let lua = mlua::Lua::new();
+    let script = payload::read_script()?;
+    lua.load(script).exec()?;
+
     let window = Window::new("kita")?;
     window.add_button("Hello, world!", 16, 16, 200, 32, |_window| {
         println!("Hello, world!");
@@ -23,5 +29,8 @@ fn main() -> windows::core::Result<()> {
         window.close()?;
         Ok(())
     })?;
-    window.run()
+
+    window.run()?;
+
+    Ok(())
 }

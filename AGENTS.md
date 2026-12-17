@@ -46,8 +46,8 @@ Only documented Windows APIs are used, including for dark mode: the clickable co
 
 Development happens on Linux, cross-compiling for Windows. `nix develop` (or direnv, through `.envrc`) gives a shell with stable Rust, MinGW-w64 as the linker, and Wine. The Windows target (`x86_64-pc-windows-gnu`) is set as the default in `.cargo/config.toml`, so cargo and rust-analyzer always build for Windows, and `cargo run` starts the `.exe` under Wine, with Wine's state in `.wine/` at the repo root.
 
-- `cargo run -p stub` builds and runs the runtime under Wine.
-- `cargo clippy -p stub` lints it.
+- `cargo run -p kita -- setup.lua <source dir> setup.exe` builds the compiler (and the stub it embeds) and creates an installer, which `wine setup.exe` then runs. The stub can't be run on its own: it reads its script from its payload, and a stub built directly has none, so it exits before showing a window.
+- `cargo clippy -p stub` and `cargo clippy -p kita` lint them.
 
 The stub's `build.rs` embeds `kita.manifest` (through `resources.rc` and the `embed-resource` crate), which enables the modern common controls and per-monitor DPI awareness.
 
