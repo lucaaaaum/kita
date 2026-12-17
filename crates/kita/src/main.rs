@@ -23,12 +23,7 @@ fn main() -> ExitCode {
 
 fn run(script: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
     let manifest = script::run(script)?;
-
-    let base = match script.parent() {
-        Some(parent) if !parent.as_os_str().is_empty() => parent,
-        _ => Path::new("."),
-    };
-    let entries = files::find_matching_files(base, &manifest)?;
+    let entries = files::find_matching_files(&manifest)?;
 
     payload::write_payload(STUB, script, &entries, output)?;
 

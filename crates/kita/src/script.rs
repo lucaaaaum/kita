@@ -1,4 +1,10 @@
-use std::{cell::RefCell, path::Path, rc::Rc};
+use std::{
+    cell::RefCell,
+    path::{Path, PathBuf},
+    rc::Rc,
+};
+
+use mlua::ErrorContext;
 
 pub fn run(path: &Path) -> mlua::Result<Manifest> {
     let lua = mlua::Lua::new();
@@ -31,11 +37,24 @@ pub fn run(path: &Path) -> mlua::Result<Manifest> {
     })?;
     kita.set("ignore", ignore)?;
 
-    lua.globals().set("kita", kita)?;
+    lua.globals().set("kita", kita.clone())?;
 
     lua.load(path).exec()?;
 
+    let base: Option<String> = kita
+        .get("base")
+        .context("kita.base must be a path (a string)")?;
+    let script_dir = match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    let base = match base {
+        Some(base) => script_dir.join(base),
+        None => script_dir.to_path_buf(),
+    };
+
     Ok(Manifest {
+        base,
         includes: includes.take(),
         ignores: ignores.take(),
     })
@@ -43,6 +62,7 @@ pub fn run(path: &Path) -> mlua::Result<Manifest> {
 
 #[derive(Debug)]
 pub struct Manifest {
+    pub base: PathBuf,
     pub includes: Vec<Include>,
     pub ignores: Vec<String>,
 }

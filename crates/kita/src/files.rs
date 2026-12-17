@@ -14,9 +14,12 @@ pub struct Entry {
     pub destination: PathBuf,
 }
 
-/// Finds the files the script includes and doesn't ignore, under `base`
-/// (the folder `kita.lua` is in), and works out where each one is installed.
-pub fn find_matching_files(base: &Path, manifest: &Manifest) -> Result<Vec<Entry>, Box<dyn Error>> {
+/// Finds the files the script includes and doesn't ignore, under the base
+/// folder (`kita.base`, or the folder `kita.lua` is in), and works out where
+/// each one is installed.
+pub fn find_matching_files(manifest: &Manifest) -> Result<Vec<Entry>, Box<dyn Error>> {
+    let base = &manifest.base;
+
     // Every pattern is relative to `base`, so an include's `from` is put in
     // front of its path.
     let mut includes = GlobSetBuilder::new();
@@ -86,7 +89,7 @@ fn to_glob(base: &Path, path: &str) -> Result<Glob, globset::Error> {
 
 /// An include's `from`, written as a glob prefix: `/`-separated, without `.`
 /// parts or a trailing `/`, and empty when there's no `from`. Only one folder
-/// is walked, so `from` can't point outside it.
+/// (the base) is walked, so `from` can't point outside it.
 fn from_prefix(include: &Include) -> Result<String, String> {
     let Some(from) = &include.from else {
         return Ok(String::new());
@@ -99,7 +102,7 @@ fn from_prefix(include: &Include) -> Result<String, String> {
             Component::CurDir => {}
             _ => {
                 return Err(format!(
-                    "include \"{}\": `from = \"{from}\"` must be a folder inside the one kita.lua is in",
+                    "include \"{}\": `from = \"{from}\"` must be a folder inside the base folder",
                     include.path
                 ));
             }
