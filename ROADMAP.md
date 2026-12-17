@@ -13,7 +13,9 @@
 - [x] Release profile tuned for a small stub (size optimisation, LTO, stripped symbols, `panic = "abort"`).
 - [ ] Stub of at most 1 MB: a release `setup.exe` with an empty payload, including the script engine and the built-in pages. For comparison, NSIS adds about 34 KB to its payload, WiX's Burn aimed for under 256 KB, and Inno Setup adds about 1.5 MB with all its features.
 - [x] Manifest compiled into every `.exe`, enabling modern visual styles (Common Controls v6) and DPI awareness.
-- [ ] CI that builds on Linux and runs the tests on a Windows runner.
+- [x] CI that builds the compiler on Linux, for Linux and Windows, and lints it with clippy.
+- [x] Release workflow: version tag and the compiler's binaries (Linux and Windows) on merge.
+- [ ] Tests, run on a Windows runner.
 - [ ] Decide how `window.rs` imports Win32 functions. Elsewhere, functions are called through their module (`env::var`, `output::rustc_env`) and only types are imported directly, but `window.rs` imports its Win32 functions directly (`CreateWindowExW`, `OpenClipboard`, …). Either keep that as an exception for the Win32 module, whose names are distinctive, or call them through their module (`DataExchange::OpenClipboard`) like the rest of the code.
 
 ## Scripting
