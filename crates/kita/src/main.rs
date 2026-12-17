@@ -23,19 +23,12 @@ fn main() -> ExitCode {
 
 fn run(script: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
     let manifest = script::run(script)?;
-    let ignores = files::build_ignore_set(&manifest.ignores)?;
 
-    let base = script.parent().unwrap_or(Path::new(""));
-
-    let mut entries = Vec::new();
-    for include in &manifest.includes {
-        entries.extend(files::find_matching_files(base, include)?);
-    }
-
-    entries.retain(|entry| {
-        let relative = entry.source.strip_prefix(base).unwrap_or(&entry.source);
-        !ignores.is_match(relative)
-    });
+    let base = match script.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    let entries = files::find_matching_files(base, &manifest)?;
 
     payload::write_payload(STUB, script, &entries, output)?;
 

@@ -11,11 +11,11 @@ pub fn run(path: &Path) -> mlua::Result<Manifest> {
     let include = lua.create_function({
         let includes = Rc::clone(&includes);
         move |_, (path, options): (String, Option<mlua::Table>)| {
-            let to = match options {
-                Some(options) => options.get("to")?,
-                None => None,
+            let (from, to) = match options {
+                Some(options) => (options.get("from")?, options.get("to")?),
+                None => (None, None),
             };
-            let include = Include::new(path, to);
+            let include = Include::new(path, from, to);
             includes.borrow_mut().push(include);
             Ok(())
         }
@@ -50,11 +50,12 @@ pub struct Manifest {
 #[derive(Debug)]
 pub struct Include {
     pub path: String,
+    pub from: Option<String>,
     pub to: Option<String>,
 }
 
 impl Include {
-    fn new(path: String, to: Option<String>) -> Self {
-        Self { path, to }
+    fn new(path: String, from: Option<String>, to: Option<String>) -> Self {
+        Self { path, from, to }
     }
 }

@@ -1,11 +1,12 @@
 use std::{
-    fs, io,
-    path::{Path, PathBuf},
+    error::Error,
+    fs,
+    path::{Component, Path, PathBuf},
 };
 
-use globset::{Glob, GlobSet, GlobSetBuilder};
+use globset::{Glob, GlobBuilder, GlobSetBuilder};
 
-use crate::script::Include;
+use crate::script::{Include, Manifest};
 
 #[derive(Debug)]
 pub struct Entry {
@@ -13,41 +14,98 @@ pub struct Entry {
     pub destination: PathBuf,
 }
 
-pub fn find_matching_files(base: &Path, include: &Include) -> io::Result<Vec<Entry>> {
-    let source = base.join(&include.path);
-    if !source.exists() {
-        return Err(io::Error::other(format!(
-            "include \"{}\": not found",
-            include.path
-        )));
+/// Finds the files the script includes and doesn't ignore, under `base`
+/// (the folder `kita.lua` is in), and works out where each one is installed.
+pub fn find_matching_files(base: &Path, manifest: &Manifest) -> Result<Vec<Entry>, Box<dyn Error>> {
+    // Every pattern is relative to `base`, so an include's `from` is put in
+    // front of its path.
+    let mut includes = GlobSetBuilder::new();
+    for include in &manifest.includes {
+        let from = from_prefix(include)?;
+        let path = if from.is_empty() {
+            include.path.clone()
+        } else {
+            format!("{from}/{}", include.path)
+        };
+        includes.add(to_glob(base, &path)?);
     }
-    let Some(name) = source.file_name() else {
-        return Err(io::Error::other(format!(
-            "include \"{}\": has no name",
-            include.path
-        )));
-    };
-    let destination = Path::new(include.to.as_deref().unwrap_or("")).join(name);
+    let includes = includes.build()?;
 
-    if !source.is_dir() {
-        return Ok(vec![Entry {
-            source,
-            destination,
-        }]);
+    let mut ignores = GlobSetBuilder::new();
+    for ignore in &manifest.ignores {
+        ignores.add(to_glob(base, ignore)?);
     }
+    let ignores = ignores.build()?;
 
     let mut entries = Vec::new();
-    for file in list_files_in_dir(&source)? {
-        let relative = file
-            .strip_prefix(&source)
-            .expect("listed paths start with the folder");
-        let file_destination = destination.join(relative);
-        entries.push(Entry {
-            source: file,
-            destination: file_destination,
-        });
+    let mut matched = vec![false; manifest.includes.len()];
+    for source in list_files_in_dir(base)? {
+        let relative = source
+            .strip_prefix(base)
+            .expect("listed paths start with the base folder");
+        // An include counts as matched even when its files are all ignored:
+        // the "no files found" check is there to catch a mistyped path.
+        let indices = includes.matches(relative);
+        for &index in &indices {
+            matched[index] = true;
+        }
+        if ignores.is_match(relative) {
+            continue;
+        }
+
+        for index in indices {
+            let include = &manifest.includes[index];
+            let from = from_prefix(include)?;
+            let inside = relative
+                .strip_prefix(&from)
+                .expect("a matched path starts with its include's `from`");
+            let to = Path::new(include.to.as_deref().unwrap_or(""));
+            entries.push(Entry {
+                source: source.clone(),
+                destination: to.join(inside),
+            });
+        }
+    }
+
+    if let Some(index) = matched.iter().position(|&matched| !matched) {
+        let path = &manifest.includes[index].path;
+        return Err(format!("include \"{path}\": no files found").into());
     }
     Ok(entries)
+}
+
+/// Turns a path from the script into a glob: a folder means everything inside
+/// it, and `*` doesn't cross a `/` (only `**` does).
+fn to_glob(base: &Path, path: &str) -> Result<Glob, globset::Error> {
+    let mut pattern = path.to_string();
+    if base.join(path).is_dir() {
+        pattern.push_str("/**");
+    }
+    GlobBuilder::new(&pattern).literal_separator(true).build()
+}
+
+/// An include's `from`, written as a glob prefix: `/`-separated, without `.`
+/// parts or a trailing `/`, and empty when there's no `from`. Only one folder
+/// is walked, so `from` can't point outside it.
+fn from_prefix(include: &Include) -> Result<String, String> {
+    let Some(from) = &include.from else {
+        return Ok(String::new());
+    };
+
+    let mut parts = Vec::new();
+    for component in Path::new(from).components() {
+        match component {
+            Component::Normal(part) => parts.push(part.to_string_lossy()),
+            Component::CurDir => {}
+            _ => {
+                return Err(format!(
+                    "include \"{}\": `from = \"{from}\"` must be a folder inside the one kita.lua is in",
+                    include.path
+                ));
+            }
+        }
+    }
+    Ok(parts.join("/"))
 }
 
 fn list_files_in_dir(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
@@ -61,12 +119,4 @@ fn list_files_in_dir(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
         }
     }
     Ok(entries)
-}
-
-pub fn build_ignore_set(patterns: &[String]) -> Result<GlobSet, globset::Error> {
-    let mut builder = GlobSetBuilder::new();
-    for pattern in patterns {
-        builder.add(Glob::new(pattern)?);
-    }
-    builder.build()
 }
