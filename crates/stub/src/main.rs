@@ -20,8 +20,13 @@ fn main() -> ExitCode {
 
 fn run() -> Result<()> {
     let lua = mlua::Lua::new();
+    let kita = lua.create_table()?;
+    let noop = lua.create_function(|_, _: mlua::MultiValue| Ok(()))?;
+    kita.set("include", noop.clone())?;
+    kita.set("ignore", noop)?;
+    lua.globals().set("kita", kita)?;
     let script = payload::read_script()?;
-    lua.load(script).set_name("@setup.lua").exec()?;
+    lua.load(script).set_name("@kita.lua").exec()?;
 
     let window = Window::new("kita")?;
     window.add_button("Hello, world!", 16, 16, 200, 32, |_window| {
