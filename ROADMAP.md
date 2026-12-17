@@ -63,6 +63,7 @@ Only documented Windows APIs: the clickable controls are owner-drawn instead of 
 ### Installation
 
 - [ ] Extracting the payload to the install directory.
+- [ ] Files downloaded over HTTP (a GET request) at install time, as an alternative to packing them in the payload, the way most modern installers work. Needed before v0.1.0.
 - [ ] Per-user installs without admin rights, and per-machine installs that ask for elevation.
 - [ ] Start menu and desktop shortcuts.
 - [ ] Registry entries.
