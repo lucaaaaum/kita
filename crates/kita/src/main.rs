@@ -23,6 +23,14 @@ fn main() -> ExitCode {
         }
     };
 
+    let ignores = match files::build_ignore_set(&manifest.ignores) {
+        Ok(ignores) => ignores,
+        Err(error) => {
+            eprintln!("error: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+
     let base = script.parent().unwrap_or(Path::new(""));
 
     let mut entries = Vec::new();
@@ -35,6 +43,11 @@ fn main() -> ExitCode {
             }
         }
     }
+
+    entries.retain(|entry| {
+        let relative = entry.source.strip_prefix(base).unwrap_or(&entry.source);
+        !ignores.is_match(relative)
+    });
 
     let result = payload::write_payload(STUB, script, &entries, Path::new(output));
     if let Err(error) = result {

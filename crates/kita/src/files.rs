@@ -3,6 +3,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use globset::{Glob, GlobSet, GlobSetBuilder};
+
 use crate::script::Include;
 
 #[derive(Debug)]
@@ -59,4 +61,12 @@ fn list_files_in_dir(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
         }
     }
     Ok(entries)
+}
+
+pub fn build_ignore_set(patterns: &[String]) -> Result<GlobSet, globset::Error> {
+    let mut builder = GlobSetBuilder::new();
+    for pattern in patterns {
+        builder.add(Glob::new(pattern)?);
+    }
+    builder.build()
 }
