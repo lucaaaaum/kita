@@ -17,7 +17,7 @@ Its goals:
 
 Two programs, both in Rust:
 
-- **The compiler**: a command-line tool (`kita build setup.lua`) that packs the script and the compressed files into a payload and appends it to the runtime stub. There is deliberately no GUI: installer scripts are written in any text editor.
+- **The compiler**: a command-line tool (`kita build kita.lua`) that packs the script and the compressed files into a payload and appends it to the runtime stub. There is deliberately no GUI: installer scripts are written in any text editor.
 - **The runtime stub**: the program inside every `setup.exe`. It reads its own payload, runs the script and shows the wizard. The wizard is built directly on the Win32 API (through the `windows` crate) with native controls, not with a GUI toolkit. The `unsafe` window and control code stays in one module, and the rest of the code goes through a safe wrapper over it.
 
 Installer scripts are written in **Lua and/or JavaScript**. Which one (or both) has not been decided yet, so keep the scripting layer behind an interface.
@@ -46,7 +46,7 @@ Only documented Windows APIs are used, including for dark mode: the clickable co
 
 Development happens on Linux, cross-compiling for Windows. `nix develop` (or direnv, through `.envrc`) gives a shell with stable Rust, MinGW-w64 as the linker, and Wine. The Windows target (`x86_64-pc-windows-gnu`) is set as the default in `.cargo/config.toml`, so cargo and rust-analyzer always build for Windows, and `cargo run` starts the `.exe` under Wine, with Wine's state in `.wine/` at the repo root.
 
-- `cargo run -p kita -- setup.lua <source dir> setup.exe` builds the compiler (and the stub it embeds) and creates an installer, which `wine setup.exe` then runs. The stub can't be run on its own: it reads its script from its payload, and a stub built directly has none, so it exits before showing a window.
+- `cargo run -p kita -- kita.lua setup.exe` builds the compiler (and the stub it embeds) and creates an installer, which `wine setup.exe` then runs. The stub can't be run on its own: it reads its script from its payload, and a stub built directly has none, so it exits before showing a window.
 - `cargo clippy -p stub` and `cargo clippy -p kita` lint them.
 
 The stub's `build.rs` embeds `kita.manifest` (through `resources.rc` and the `embed-resource` crate), which enables the modern common controls and per-monitor DPI awareness.

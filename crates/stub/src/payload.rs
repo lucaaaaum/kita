@@ -40,7 +40,7 @@ pub fn read_script() -> io::Result<String> {
     let exe = File::open(env::current_exe()?)?;
     let mut archive = ZipArchive::new(exe)?;
 
-    let mut entry = archive.by_name("kita/setup.lua")?;
+    let mut entry = archive.by_name("kita/kita.lua")?;
     let mut script = String::new();
     entry.read_to_string(&mut script)?;
 

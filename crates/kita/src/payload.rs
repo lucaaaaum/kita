@@ -20,7 +20,7 @@ pub fn write_payload(
     let mut zip = ZipWriter::new(output_file);
     let options = SimpleFileOptions::default();
 
-    zip.start_file("kita/setup.lua", options)?;
+    zip.start_file("kita/kita.lua", options)?;
     zip.write_all(&fs::read(script)?)?;
 
     for entry in entries {
