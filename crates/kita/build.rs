@@ -14,7 +14,11 @@ fn main() {
     command
         .args(["build", "-p", "stub", "--target", "x86_64-pc-windows-gnu"])
         .arg("--target-dir")
-        .arg(&target_dir);
+        .arg(&target_dir)
+        // Cargo passes kita's own rustflags to this script through this
+        // variable, and the nested cargo would apply them to the stub, built
+        // for another target, in place of the Windows ones.
+        .env_remove("CARGO_ENCODED_RUSTFLAGS");
     if profile == "release" {
         command.arg("--release");
     }
