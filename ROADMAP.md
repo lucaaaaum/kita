@@ -14,6 +14,7 @@
 - [ ] Stub of at most 1 MB: a release `setup.exe` with an empty payload, including the script engine and the built-in pages. For comparison, NSIS adds about 34 KB to its payload, WiX's Burn aimed for under 256 KB, and Inno Setup adds about 1.5 MB with all its features.
 - [x] Manifest compiled into every `.exe`, enabling modern visual styles (Common Controls v6) and DPI awareness.
 - [ ] CI that builds on Linux and runs the tests on a Windows runner.
+- [ ] Decide how `window.rs` imports Win32 functions. Elsewhere, functions are called through their module (`env::var`, `output::rustc_env`) and only types are imported directly, but `window.rs` imports its Win32 functions directly (`CreateWindowExW`, `OpenClipboard`, …). Either keep that as an exception for the Win32 module, whose names are distinctive, or call them through their module (`DataExchange::OpenClipboard`) like the rest of the code.
 
 ## Scripting
 
@@ -22,7 +23,8 @@
 - [ ] Scripting API: installer metadata, files to install, pages, and hooks around each install step.
 - [x] Error type shared by the wizard's callbacks, holding Windows and I/O errors, so callbacks return failures with `?` and the window reports them in one place.
 - [x] Script errors in the shared error type, once a scripting engine is embedded.
-- [ ] Failed callbacks reported in a message box instead of on stderr, which a GUI program doesn't have.
+- [x] Unexpected errors (a failed callback, or a script error the script didn't catch with `pcall`) reported in a task dialog (`TaskDialogIndirect`) instead of on stderr, which a GUI program doesn't have: a short message for the end user, the full error behind the dialog's "See details" toggle, and a button that copies it to the clipboard.
+- [ ] Panics (bugs in kita itself) reported in the same task dialog, through a panic hook (`std::panic::set_hook`), which still runs with `panic = "abort"`, so the installer never disappears without a message.
 
 ## Compiler
 
@@ -43,6 +45,7 @@
 - [ ] Main window with a banner, a page area and Back/Next/Cancel buttons, built from native Windows controls.
 - [ ] Built-in pages: welcome, license, install directory, progress and finish.
 - [ ] Custom pages defined by the script.
+- [ ] Translations of kita's built-in texts (pages, buttons, the error dialog), currently in English only, picked from the user's Windows display language, with English as the fallback. Scripts can provide translations for their own texts.
 
 ### Appearance
 
@@ -60,6 +63,7 @@ Only documented Windows APIs: the clickable controls are owner-drawn instead of 
 ### Installation
 
 - [ ] Extracting the payload to the install directory.
+- [ ] Files downloaded over HTTP (a GET request) at install time, as an alternative to packing them in the payload, the way most modern installers work. Needed before v0.1.0.
 - [ ] Per-user installs without admin rights, and per-machine installs that ask for elevation.
 - [ ] Start menu and desktop shortcuts.
 - [ ] Registry entries.
@@ -73,6 +77,17 @@ Only documented Windows APIs: the clickable controls are owner-drawn instead of 
 ## Distribution
 
 - [ ] Signing the generated `setup.exe`, also from Linux (`osslsigncode`).
+
+## Before v0.1.0
+
+A review pass over the whole codebase before the first release.
+
+- [ ] Memory and resource leaks: every allocation, handle and lock is released on every path, including error paths (for example the clipboard block when `GlobalLock` fails).
+- [ ] Bugs: a review of the `unsafe` code in particular, and tests for the parts that can be tested on Linux.
+- [ ] Performance: compression and extraction speed with large payloads, the cost of `opt-level = "z"` on decompression, and the stub's startup time.
+- [ ] Size: the stub still within the 1 MB goal, with `opt-level = "z"` and `"s"` compared again.
+- [ ] Behaviour on real Windows 10 and 11: appearance, elevation prompts, and antivirus false positives.
+- [ ] Documentation: a README with installation, a first script, and the scripting API.
 
 ## Later
 
