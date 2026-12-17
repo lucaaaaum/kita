@@ -1,26 +1,31 @@
-use std::{env, path::Path, process::ExitCode};
+use std::{env, error::Error, path::Path, process::ExitCode};
 
+mod files;
 mod payload;
+mod script;
+
+const STUB: &[u8] = include_bytes!(env!("KITA_STUB"));
 
 fn main() -> ExitCode {
-    const STUB: &[u8] = include_bytes!(env!("KITA_STUB"));
-
     let args: Vec<String> = env::args().collect();
-    let [_, script, source_dir, output] = args.as_slice() else {
-        eprintln!("usage: kita <setup.lua> <source dir> <output.exe>");
+    let [_, script, output] = args.as_slice() else {
+        eprintln!("usage: kita <kita.lua> <output.exe>");
         return ExitCode::FAILURE;
     };
 
-    let result = payload::write_payload(
-        STUB,
-        Path::new(script),
-        Path::new(source_dir),
-        Path::new(output),
-    );
-    if let Err(error) = result {
+    if let Err(error) = run(Path::new(script), Path::new(output)) {
         eprintln!("error: {error}");
         return ExitCode::FAILURE;
     }
 
     ExitCode::SUCCESS
+}
+
+fn run(script: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
+    let manifest = script::run(script)?;
+    let entries = files::find_matching_files(&manifest)?;
+
+    payload::write_payload(STUB, script, &entries, output)?;
+
+    Ok(())
 }

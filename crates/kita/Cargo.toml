@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+globset = "0.4.22"
+mlua = { version = "0.12.3", features = ["lua54", "vendored"] }
 zip = "9.9.0"
 
 [build-dependencies]

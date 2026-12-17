@@ -36,6 +36,7 @@ target/
 # End of https://www.toptal.com/developers/gitignore/api/rust,rust-analyzer,direnv,git
 
 # Local test input and output for the compiler
+/kita.lua
 /test-files/
 /setup.exe
 /extracted/
