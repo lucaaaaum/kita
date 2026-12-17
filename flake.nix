@@ -44,9 +44,8 @@
             mingw.buildPackages.gcc
             pkgs.wineWow64Packages.stable # runs the built .exe files on Linux
           ];
-          # The Windows target is the default, and `cargo run` starts the .exe
-          # under Wine.
-          CARGO_BUILD_TARGET = "x86_64-pc-windows-gnu";
+          # The default target (Windows) is set in .cargo/config.toml. These say
+          # how to link it and make `cargo run` start the .exe under Wine.
           CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = "x86_64-w64-mingw32-gcc";
           CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS = "-L native=${mingw.windows.pthreads}/lib";
           CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER = "wine";

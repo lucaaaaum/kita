@@ -1,0 +1,224 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Graphics::Dwm::{
+    DWMSBT_MAINWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DwmSetWindowAttribute,
+};
+use windows::Win32::Graphics::Gdi::{COLOR_WINDOW, CreateFontIndirectW, HBRUSH, HFONT};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::WindowsAndMessaging::{
+    BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, NONCLIENTMETRICSW, PostQuitMessage, RegisterClassW, SPI_GETNONCLIENTMETRICS, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetWindowLongPtrW, ShowWindow, SystemParametersInfoW, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_COMMAND, WM_DESTROY, WM_NCDESTROY, WM_SETFONT, WNDCLASSW, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+};
+use windows::core::{HSTRING, Owned, Result, w};
+
+pub struct Window {
+    handle: HWND,
+}
+
+impl Window {
+    pub fn new(title: &str) -> Result<Window> {
+        unsafe {
+            let instance = GetModuleHandleW(None)?;
+            let class_name = w!("KitaWindow");
+
+            let class = WNDCLASSW {
+                lpfnWndProc: Some(window_proc),
+                hInstance: instance.into(),
+                lpszClassName: class_name,
+                hCursor: LoadCursorW(None, IDC_ARROW)?,
+                hbrBackground: HBRUSH((COLOR_WINDOW.0 + 1) as _),
+                ..Default::default()
+            };
+            RegisterClassW(&class);
+
+            let handle = CreateWindowExW(
+                WINDOW_EX_STYLE::default(),
+                class_name,
+                &HSTRING::from(title),
+                WS_OVERLAPPEDWINDOW,
+                CW_USEDEFAULT,
+                CW_USEDEFAULT,
+                500,
+                380,
+                None,
+                None,
+                Some(instance.into()),
+                None,
+            )?;
+
+            let window = Window { handle };
+
+            let backdrop = DWMSBT_MAINWINDOW;
+            let _ = DwmSetWindowAttribute(
+                handle,
+                DWMWA_SYSTEMBACKDROP_TYPE,
+                &backdrop as *const _ as _,
+                std::mem::size_of_val(&backdrop) as u32,
+            );
+
+            window.initiate_state()?;
+
+            Ok(window)
+        }
+    }
+
+    pub fn run(self) -> Result<()> {
+        unsafe {
+            let _ = ShowWindow(self.handle, SW_SHOW);
+
+            let mut message = MSG::default();
+            while GetMessageW(&mut message, None, 0, 0).as_bool() {
+                let _ = TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+        Ok(())
+    }
+
+    fn initiate_state(&self) -> Result<()> {
+        unsafe {
+            let state = Box::new(WindowState::new(self.handle)?);
+            let pointer: *mut WindowState = Box::into_raw(state);
+            SetWindowLongPtrW(self.handle, GWLP_USERDATA, pointer as isize);
+        }
+        Ok(())
+    }
+
+    pub fn add_button(
+        &self,
+        title: &str,
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+        on_clicked: impl Fn() + 'static,
+    ) -> Result<()> {
+        unsafe {
+            let state_ptr = GetWindowLongPtrW(self.handle, GWLP_USERDATA) as *mut WindowState;
+            assert!(!state_ptr.is_null(), "window has no state attached");
+
+            let button_hwnd = CreateWindowExW(
+                WINDOW_EX_STYLE::default(),
+                w!("BUTTON"),
+                &HSTRING::from(title),
+                WS_CHILD | WS_VISIBLE | WINDOW_STYLE(BS_PUSHBUTTON as u32),
+                x,
+                y,
+                width,
+                height,
+                Some(self.handle),
+                None,
+                None,
+                None,
+            )?;
+
+            let state = &*state_ptr;
+
+            let font: HFONT = *state.font;
+            SendMessageW(
+                button_hwnd,
+                WM_SETFONT,
+                Some(WPARAM(font.0 as usize)),
+                Some(LPARAM(1)),
+            );
+
+            let button = Button::new(button_hwnd, Rc::new(on_clicked));
+            state.buttons.borrow_mut().push(button);
+
+            Ok(())
+        }
+    }
+}
+
+struct WindowState {
+    hwnd: HWND,
+    buttons: RefCell<Vec<Button>>,
+    font: Owned<HFONT>,
+}
+
+impl WindowState {
+    fn new(hwnd: HWND) -> Result<Self> {
+        Ok(WindowState {
+            hwnd,
+            buttons: RefCell::new(Vec::new()),
+            font: system_ui_font()?,
+        })
+    }
+
+    fn handle_message(&self, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+        match message {
+            WM_DESTROY => {
+                unsafe {
+                    PostQuitMessage(0);
+                }
+                LRESULT(0)
+            }
+            WM_COMMAND => {
+                let clicked = HWND(lparam.0 as _);
+                let on_clicked = {
+                    let buttons = self.buttons.borrow();
+                    let Some(button) = buttons.iter().find(|button| button.hwnd == clicked) else {
+                        return LRESULT(0);
+                    };
+                    button.on_clicked.clone()
+                };
+
+                on_clicked();
+                LRESULT(0)
+            }
+            _ => unsafe { DefWindowProcW(self.hwnd, message, wparam, lparam) },
+        }
+    }
+}
+
+fn system_ui_font() -> Result<Owned<HFONT>> {
+    unsafe {
+        let mut metrics = NONCLIENTMETRICSW {
+            cbSize: std::mem::size_of::<NONCLIENTMETRICSW>() as u32,
+            ..Default::default()
+        };
+        SystemParametersInfoW(
+            SPI_GETNONCLIENTMETRICS,
+            metrics.cbSize,
+            Some(&mut metrics as *mut _ as _),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )?;
+        Ok(Owned::new(CreateFontIndirectW(&metrics.lfMessageFont)))
+    }
+}
+extern "system" fn window_proc(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    unsafe {
+        let state_ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut WindowState;
+        if state_ptr.is_null() {
+            return DefWindowProcW(hwnd, message, wparam, lparam);
+        }
+
+        let state = &*state_ptr;
+
+        if message == WM_NCDESTROY {
+            let result = state.handle_message(message, wparam, lparam);
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            drop(Box::from_raw(state_ptr));
+            return result;
+        }
+
+        state.handle_message(message, wparam, lparam)
+    }
+}
+
+struct Button {
+    hwnd: HWND,
+    on_clicked: Rc<dyn Fn()>,
+}
+
+impl Button {
+    fn new(hwnd: HWND, on_clicked: Rc<dyn Fn()>) -> Self {
+        Button { hwnd, on_clicked }
+    }
+}
