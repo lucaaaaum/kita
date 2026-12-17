@@ -1,47 +1,35 @@
-use std::{env, path::Path, process::ExitCode};
+use std::{env, error::Error, path::Path, process::ExitCode};
 
 mod files;
 mod payload;
 mod script;
 
-fn main() -> ExitCode {
-    const STUB: &[u8] = include_bytes!(env!("KITA_STUB"));
+const STUB: &[u8] = include_bytes!(env!("KITA_STUB"));
 
+fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
     let [_, script, output] = args.as_slice() else {
         eprintln!("usage: kita <kita.lua> <output.exe>");
         return ExitCode::FAILURE;
     };
 
-    let script = Path::new(script);
+    if let Err(error) = run(Path::new(script), Path::new(output)) {
+        eprintln!("error: {error}");
+        return ExitCode::FAILURE;
+    }
 
-    let manifest = match script::run(script) {
-        Ok(manifest) => manifest,
-        Err(error) => {
-            eprintln!("error: {error}");
-            return ExitCode::FAILURE;
-        }
-    };
+    ExitCode::SUCCESS
+}
 
-    let ignores = match files::build_ignore_set(&manifest.ignores) {
-        Ok(ignores) => ignores,
-        Err(error) => {
-            eprintln!("error: {error}");
-            return ExitCode::FAILURE;
-        }
-    };
+fn run(script: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
+    let manifest = script::run(script)?;
+    let ignores = files::build_ignore_set(&manifest.ignores)?;
 
     let base = script.parent().unwrap_or(Path::new(""));
 
     let mut entries = Vec::new();
     for include in &manifest.includes {
-        match files::find_matching_files(base, include) {
-            Ok(found) => entries.extend(found),
-            Err(error) => {
-                eprintln!("error: {error}");
-                return ExitCode::FAILURE;
-            }
-        }
+        entries.extend(files::find_matching_files(base, include)?);
     }
 
     entries.retain(|entry| {
@@ -49,11 +37,7 @@ fn main() -> ExitCode {
         !ignores.is_match(relative)
     });
 
-    let result = payload::write_payload(STUB, script, &entries, Path::new(output));
-    if let Err(error) = result {
-        eprintln!("error: {error}");
-        return ExitCode::FAILURE;
-    }
+    payload::write_payload(STUB, script, &entries, output)?;
 
-    ExitCode::SUCCESS
+    Ok(())
 }
