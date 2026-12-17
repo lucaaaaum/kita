@@ -10,7 +10,8 @@
 
 - [x] Nix dev shell with Rust, the Windows target, MinGW-w64 as the linker, and Wine, so kita builds and runs from Linux.
 - [x] Cargo workspace with the compiler and the runtime stub.
-- [ ] Release profile tuned for a small stub (size optimisation, LTO, stripped symbols, `panic = "abort"`).
+- [x] Release profile tuned for a small stub (size optimisation, LTO, stripped symbols, `panic = "abort"`).
+- [ ] Stub of at most 1 MB: a release `setup.exe` with an empty payload, including the script engine and the built-in pages. For comparison, NSIS adds about 34 KB to its payload, WiX's Burn aimed for under 256 KB, and Inno Setup adds about 1.5 MB with all its features.
 - [x] Manifest compiled into every `.exe`, enabling modern visual styles (Common Controls v6) and DPI awareness.
 - [ ] CI that builds on Linux and runs the tests on a Windows runner.
 
@@ -19,12 +20,20 @@
 - [ ] Choose Lua, JavaScript or both for installer scripts.
 - [ ] Embed the engine in the compiler and the runtime.
 - [ ] Scripting API: installer metadata, files to install, pages, and hooks around each install step.
+- [x] Error type shared by the wizard's callbacks, holding Windows and I/O errors, so callbacks return failures with `?` and the window reports them in one place.
+- [ ] Script errors in the shared error type, once a scripting engine is embedded.
+- [ ] Failed callbacks reported in a message box instead of on stderr, which a GUI program doesn't have.
 
 ## Compiler
 
 - [ ] `kita build setup.lua` command that turns a script into a single `setup.exe`.
+- [ ] Command-line interface built on clap (subcommands, flags, generated help, shell completions), replacing the temporary positional arguments.
+- [ ] Polished terminal output, in the spirit of Charm's tools: coloured help, readable logs, progress bars while compressing, and rich error reports. Candidates to evaluate: indicatif for progress, miette for errors.
+- [x] The runtime stub embedded in the `kita` binary (`include_bytes!`), so users never build or point to it. The compiler crate's `build.rs` builds the stub first, in its own target directory so the nested Cargo doesn't wait on the outer one's lock.
+- [x] Embedded stub following the build profile, so a release build of `kita` embeds a release stub.
 - [ ] Payload format: the compressed files and the script, appended to the runtime stub.
-- [ ] Compression format.
+- [x] Zip as the first payload format. A zip keeps its central directory at the end, so one appended to the stub can still be read as a zip, the way classic self-extracting archives work.
+- [ ] Compression format. Zip compresses each file on its own, so a solid format such as 7z may compress better later. Every format the compiler can write must also be readable by the stub, which adds to the size of every `setup.exe`, so formats are added only when needed. The payload code sits behind a small module in each crate, and becomes a trait once a second format exists. Rar is excluded: the format is proprietary and its license doesn't allow creating archives.
 - [ ] Errors that point to the line in the script that caused them.
 
 ## Runtime

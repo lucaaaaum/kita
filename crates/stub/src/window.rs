@@ -8,16 +8,23 @@ use windows::Win32::Graphics::Dwm::{
 use windows::Win32::Graphics::Gdi::{COLOR_WINDOW, CreateFontIndirectW, HBRUSH, HFONT};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, NONCLIENTMETRICSW, PostQuitMessage, RegisterClassW, SPI_GETNONCLIENTMETRICS, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetWindowLongPtrW, ShowWindow, SystemParametersInfoW, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_COMMAND, WM_DESTROY, WM_NCDESTROY, WM_SETFONT, WNDCLASSW, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+    BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWLP_USERDATA,
+    GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, MSG, NONCLIENTMETRICSW, PostMessageW,
+    PostQuitMessage, RegisterClassW, SPI_GETNONCLIENTMETRICS, SW_SHOW,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetWindowLongPtrW, ShowWindow,
+    SystemParametersInfoW, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_COMMAND,
+    WM_DESTROY, WM_NCDESTROY, WM_SETFONT, WNDCLASSW, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
 };
-use windows::core::{HSTRING, Owned, Result, w};
+use windows::core::{HSTRING, Owned, w};
+
+use crate::error::Result;
 
 pub struct Window {
     handle: HWND,
 }
 
 impl Window {
-    pub fn new(title: &str) -> Result<Window> {
+    pub fn new(title: &str) -> windows::core::Result<Window> {
         unsafe {
             let instance = GetModuleHandleW(None)?;
             let class_name = w!("KitaWindow");
@@ -63,7 +70,7 @@ impl Window {
         }
     }
 
-    pub fn run(self) -> Result<()> {
+    pub fn run(self) -> windows::core::Result<()> {
         unsafe {
             let _ = ShowWindow(self.handle, SW_SHOW);
 
@@ -76,7 +83,7 @@ impl Window {
         Ok(())
     }
 
-    fn initiate_state(&self) -> Result<()> {
+    fn initiate_state(&self) -> windows::core::Result<()> {
         unsafe {
             let state = Box::new(WindowState::new(self.handle)?);
             let pointer: *mut WindowState = Box::into_raw(state);
@@ -92,8 +99,8 @@ impl Window {
         y: i32,
         width: i32,
         height: i32,
-        on_clicked: impl Fn() + 'static,
-    ) -> Result<()> {
+        on_clicked: impl Fn(&Window) -> Result<()> + 'static,
+    ) -> windows::core::Result<()> {
         unsafe {
             let state_ptr = GetWindowLongPtrW(self.handle, GWLP_USERDATA) as *mut WindowState;
             assert!(!state_ptr.is_null(), "window has no state attached");
@@ -129,6 +136,10 @@ impl Window {
             Ok(())
         }
     }
+
+    pub fn close(&self) -> windows::core::Result<()> {
+        unsafe { PostMessageW(Some(self.handle), WM_CLOSE, WPARAM(0), LPARAM(0)) }
+    }
 }
 
 struct WindowState {
@@ -138,7 +149,7 @@ struct WindowState {
 }
 
 impl WindowState {
-    fn new(hwnd: HWND) -> Result<Self> {
+    fn new(hwnd: HWND) -> windows::core::Result<Self> {
         Ok(WindowState {
             hwnd,
             buttons: RefCell::new(Vec::new()),
@@ -164,7 +175,9 @@ impl WindowState {
                     button.on_clicked.clone()
                 };
 
-                on_clicked();
+                if let Err(error) = on_clicked(&Window { handle: self.hwnd }) {
+                    eprintln!("button click handler failed: {error}")
+                }
                 LRESULT(0)
             }
             _ => unsafe { DefWindowProcW(self.hwnd, message, wparam, lparam) },
@@ -172,7 +185,7 @@ impl WindowState {
     }
 }
 
-fn system_ui_font() -> Result<Owned<HFONT>> {
+fn system_ui_font() -> windows::core::Result<Owned<HFONT>> {
     unsafe {
         let mut metrics = NONCLIENTMETRICSW {
             cbSize: std::mem::size_of::<NONCLIENTMETRICSW>() as u32,
@@ -212,13 +225,15 @@ extern "system" fn window_proc(
     }
 }
 
+type ClickHandler = Rc<dyn Fn(&Window) -> Result<()>>;
+
 struct Button {
     hwnd: HWND,
-    on_clicked: Rc<dyn Fn()>,
+    on_clicked: ClickHandler,
 }
 
 impl Button {
-    fn new(hwnd: HWND, on_clicked: Rc<dyn Fn()>) -> Self {
+    fn new(hwnd: HWND, on_clicked: ClickHandler) -> Self {
         Button { hwnd, on_clicked }
     }
 }
